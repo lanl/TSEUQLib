@@ -1,6 +1,13 @@
 # TSEUQLib: Taylor Series Expansion Uncertainty Quantification Library
 Construct Taylor series expansions for surrogate modelling. Compute UQ and sensitivity analysis metrics of the Taylor series expansion.
 
+# Authors
+Matthew Balcer (Los Alamos National Laboratory)
+Mauricio Aristizabal (St. Mary's University, The Univeristy of Texas at San Antonio)
+Samuel Roberts (The Univeristy of Texas at San Antonio)
+Christy Joy Tupas Balcer (The Univeristy of Texas at San Antonio)
+Harry Millwater (The Univeristy of Texas at San Antonio)
+
 # Features
 
 | Function              | Description                                                     | Symbol |
