@@ -1,0 +1,212 @@
+TSEUQ / HYPAD-UQ USER MANUAL
+===========================
+Guide to input.py and running a new problem
+
+1. QUICK START
+--------------
+Keep these files together in the same folder (use these exact names):
+
+    input.py          - Problem definition and user settings
+    run.py            - Runs the complete uncertainty analysis
+    monte_carlo.py    - Monte Carlo reference solution
+    tseuq.py          - Taylor series UQ and sensitivity analysis
+    plot_results.py   - Figures and comparison tables
+
+Use a Python environment with NumPy, SciPy, pandas, Matplotlib,
+pyoti and tseuqlib installed or importable.
+
+If you already have a compatible derivative CSV file and after defining your problem, run:
+
+    python run.py
+
+For most changes, edit input.py only.
+
+2. GENERAL SETTINGS (input.py)
+-----------------------------
+PROBLEM = "poly3"
+    Name of the problem. Used to name the derivative file and output folders.
+    Examples: "poly3", "ishigami", "cylinder".
+
+CSV_FILE = f"derivatives_{PROBLEM}.csv"
+    File containing the nominal response and its derivatives.
+    For poly3, the file is derivatives_poly3.csv.
+
+MAX_TSE_ORDER = 3
+    Highest Taylor series order to evaluate. The program runs orders 1, 2, 3.
+    The derivative CSV must contain all derivatives through this order.
+
+K_MAX = 4
+    Highest statistical central moment to compute. This is NOT the TSE order.
+    2 = expected value and variance
+    3 = also third central moment and skewness
+    4 = also fourth central moment and kurtosis
+    Keep at least 2 for Sobol analysis; 4 is recommended for all four metrics.
+
+N_SAMPLES = 1_000_000
+    Number of samples per Monte Carlo input matrix. 
+    For a quick test, try 10_000 before using 1_000_000.
+
+CPU_REPEATS = 5
+    Number of independent TSEUQ timing runs per order. Median timing is used.
+    Use 1 for a quick test, or 5 for more reliable benchmarking.
+
+SEED = 123
+    Random seed. Keep it unchanged for reproducible sampling and comparisons.
+
+3. DEFINE RANDOM VARIABLES
+--------------------------
+All random variables are assumed independent.
+
+General format:
+    ("name", "distribution", mean, standard_deviation)
+
+Exception for Kumaraswamy:
+    ("name", "K", a, b)
+
+Code   Distribution       Third input       Fourth input
+----   ----------------   ----------------  ------------------
+N      Normal             Mean              Standard deviation
+U      Uniform            Mean              Standard deviation
+LN     Lognormal          Mean              Standard deviation
+T      Symmetric triangle Mean              Standard deviation
+K      Kumaraswamy        Shape a           Shape b
+
+Use a positive standard deviation. Lognormal mean must be positive.
+Both Kumaraswamy shape parameters must be positive. Its support is [0, 1].
+Do not enter variance or coefficient of variation in place of std.
+
+Examples:
+    ("E", "N", 200000.0, 5000.0)
+    ("x1", "U", 0.0, np.pi/np.sqrt(3))  # Uniform on [-pi, pi]
+    ("x1", "K", 1, 3)                 # Shape a=1, b=3
+
+For a uniform distribution on [L, H], enter:
+    mean = (L + H)/2
+    std  = (H - L)/sqrt(12)
+
+rv_statistics(dist, a, b)
+    Helper function; normally do not edit it. For K, it calculates the actual
+    mean and standard deviation from the shape parameters using beta moments.
+    For other distributions, it returns the supplied mean and std.
+    The terminal displays actual means and standard deviations, not K shapes.
+
+4. DEFINE THE MODEL
+-------------------
+The active example is the third-degree polynomial:
+
+    RANDOM_VARIABLES = [
+        ("x1", "K", 1, 3),
+        ("x2", "K", 1, 8),
+        ("x3", "K", 2, 6),
+        ("x4", "K", 2, 4)
+    ]
+
+    def funct(x):
+        return (1 + 2*x[0] + 3*x[1] + 5*x[2] + 7*x[3])**3
+
+    def analytical(x, coordinate=None):
+        return funct(x)
+
+The order of x must match RANDOM_VARIABLES. The analytical function is used
+for Monte Carlo and must accept NumPy arrays as well as individual inputs.
+Scalar problems do not require spatial coordinates. For the thick-cylinder problem, run.py calculates the nominal radius from the x and y coordinates in the derivative CSV file.
+
+Examples inside triple quotes are provided for practice runs. Users can delete or replace them with their own analytical solution and update the input settings accordingly.
+
+Ensure that the derivative CSV file and evaluation settings correspond to the selected analytical solution.
+
+
+5. EVALUATION AND PLOT SETTINGS
+------------------------------
+RADIAL_LINE_ONLY = False
+    False: use all CSV rows; evaluation coordinate is the node ID.
+    True: select nodes on the positive x-axis (y approximately zero, x >= 0);
+          evaluation coordinate is the nominal radius. Radii must be unique.
+
+QUARTER_CYLINDER = False
+    Reserved setting; the supplied plotting code does not currently use it.
+
+REFERENCE_POINT = 1
+    Evaluation coordinate for PDF/CDF, terminal summary and MCS HDMR.
+    For scalar models use 1. For radial models use an existing radius,
+    in native units (e.g., 500.0 if the CSV coordinates are in mm).
+
+PREDICTION_POINTS = (1,)
+    Evaluation coordinates for MCS versus TSE prediction scatter plots.
+    Example for a radial model: (500.0, 1000.0).
+    Keep the comma when specifying a single point.
+
+N_TOTAL_NODES = 1
+    Total mesh node count for estimated full-mesh CPU time. For scalar use 1.
+
+COORD_LABEL = "Evaluation Point"
+    Horizontal axis label for spatial statistical plots.
+    Scalar statistical plots automatically use Taylor series order.
+
+VALUE_LABEL = PDF_CDF_LABEL = "Function Response"
+    PDF_CDF_LABEL is used for PDF/CDF and prediction response axes.
+    VALUE_LABEL is currently unused by the supplied plotting code.
+
+VALUE_UNIT = ""
+    Response unit in statistical plot labels. Example: "mm".
+    Variance uses the squared unit. Skewness and kurtosis are dimensionless.
+
+COORD_SCALE = 1
+    Multiplier for plotted spatial coordinates. Use 0.001 for mm to m.
+    Does not change REFERENCE_POINT or PREDICTION_POINTS.
+
+VALUE_SCALE = 1.0
+    Reserved setting; currently not applied to statistical values.
+
+PDF_CDF_SCALE = 1.0
+    Multiplier for PDF/CDF and prediction response values. PDF density is
+    adjusted inversely. CSV results remain in native response units.
+
+PDF_CDF_MCS_RANGE = True
+    True: use the MCS response range for PDF/CDF plot limits.
+    False: use the combined range of MCS and all TSE orders.
+
+PARAMETER_LABELS = {"x1": "x_1", "x2": "x_2", "x3": "x_3", "x4": "x_4"}
+    Display names for Sobol plots. Update when changing variables.
+
+6. TERMINAL OUTPUT OPTIONS
+-------------------------
+True enables printing; False suppresses printing, not the calculations.
+
+PRINT_INPUTS            Input distributions and actual means/stds
+PRINT_EXPECTED_VALUE    Expected response at the reference point
+PRINT_TOTAL_VARIANCE    Total response variance
+PRINT_TOTAL_SOBOL       Total-effect Sobol indices
+PRINT_TSE_EXPANSION     Full Taylor series expansion
+PRINT_HDMR              HDMR component functions
+PRINT_PARTIAL_VARIANCE  Variance contributions of individual components
+PRINT_PARTIAL_SOBOL     Sobol contributions of individual components
+PRINT_REMAINDER_ERROR   Remainder error details
+RUN_PLOTS               Automatically generate figures and comparison tables
+
+7. OUTPUT FILES AND INTERPRETATION
+---------------------------------
+HERE = Path(__file__).resolve().parent
+    Folder containing input.py. Normally do not edit.
+RESULTS = HERE / f"{PROBLEM}_results"
+PLOTS = HERE / f"{PROBLEM}_plot"
+    Output folders created automatically. For poly3: poly3_results and
+    poly3_plot. Back up old results before rerunning the same problem.
+
+Main CSV files (mcs or tseuq_order1, tseuq_order2, etc.):
+    *_statistics.csv   Expected value, variance, moments and Sobol indices
+    *_pdf.csv          Estimated probability density
+    *_cdf.csv          Cumulative probability
+    *_predictions.csv  Paired response predictions
+    *_hdmr.csv         Partial variances and partial Sobol indices
+    *_cpu.csv          CPU timing
+    cpu_time_breakdown.csv  Median TSEUQ stage timings
+    remainder_error_details.csv  Remainder estimates versus MCS reference
+
+MCS is a sampling-based reference, not an exact solution. 
+TSEUQ calculates moments and Sobol indices from the Taylor polynomial using input moments; PDF/CDF and prediction plots sample that polynomial. For the cubic example,
+order 3 should reproduce the polynomial up to numerical precision when the
+CSV and expansion points are correct. MCS statistics still have sampling error.
+CPU times have different scopes: TSEUQ timing covers preparation and UQ
+computation, excluding derivative generation and prediction sampling; MCS
+worker timing includes its sampling, evaluations and HDMR output.
