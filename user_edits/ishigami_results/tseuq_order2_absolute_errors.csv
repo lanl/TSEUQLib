@@ -1,0 +1,2 @@
+Coordinate,Expected Value Absolute Error,Variance Absolute Error,Skewness Absolute Error,Kurtosis Absolute Error,ST_x1 Absolute Error,ST_x2 Absolute Error,ST_x3 Absolute Error
+1,1.9529870376e+01,4.1365517376e+02,6.3504194057e-01,1.3606518614e+00,5.4945258325e-01,5.5173799362e-01,2.4390067739e-01
